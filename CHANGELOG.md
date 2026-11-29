@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.4.0...v0.5.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **renovate:** put `datasource=` before `repository=` in every `# renovate:` comment that names one, for example `# renovate: datasource=github-tags repository=o/card`. Comments in the old order are no longer updated.
+
+### Features
+
+* **renovate:** read datasource before repository in resource comments ([fa182ee](https://github.com/mcsrobert/ha-git-sync/commit/fa182ee80ca31b6af67dbd5dff74099de559fa40))
+
+
+### Bug Fixes
+
+* **deps:** update python:3.15.2-slim-trixie docker digest to 08a4c22 ([1400400](https://github.com/mcsrobert/ha-git-sync/commit/14004004d63436b04113c71dabc736c414fad529))
+* **deps:** update registry.k8s.io/git-sync/git-sync docker tag to v4.8.1 ([476cead](https://github.com/mcsrobert/ha-git-sync/commit/476cead13ce219b13b48e1aa7ba35f0d6dde939f))
+
 ## [0.4.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.3.1...v0.4.0) (2026-11-24)
 
 
