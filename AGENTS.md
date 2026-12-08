@@ -4,6 +4,9 @@ ha-git-sync deploys a Home Assistant configuration from Git. [README.md](./READM
 
 ## Scope
 
+The README's Guarantees and Not covered sections are the promise to users. A change must keep every guarantee, and
+should not take on something listed as not covered; when it has to, update those sections in the same change.
+
 The sidecar has one job: put the tree `promote` built into `/config`, reload or restart Home Assistant, and report what
 failed. Keep it that simple. Weigh every new feature or edge case against that job, and prefer removing a case to
 handling it. Checks belong in the `check` action, before anything reaches the sidecar.
