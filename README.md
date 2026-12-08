@@ -13,10 +13,12 @@ Assistant OS is not supported.
   secrets, `check_config` passes, YAML dashboards load and card resources match the pinned cards.
 - **`/config` follows the repository.** Every file and folder in the repository is linked into `/config`, and the
   integrations and cards pinned in `hacs.yaml` are installed. That includes dashboards kept in YAML.
+- **Each deploy switches in one step.** The configuration and integrations change together, so Home Assistant sees
+  the old deploy or the new one, never a mix. A deploy that fails before the switch changes nothing.
 - **Changes apply themselves.** Home Assistant reloads, or restarts when custom integrations changed.
-- **Failures leave Home Assistant running.** A failed check deploys nothing. When Home Assistant refuses a reload or
-  restart, it keeps running what it had loaded and shows a notification, though `/config` already holds the new
-  deploy.
+- **Fixes go through Git.** When Home Assistant refuses a reload or restart, it keeps running what it had loaded and
+  shows a notification. `/config` stays at the new deploy; revert it on `main`, or restart Home Assistant when the
+  refusal came from integrations it had not reloaded yet.
 - **Home Assistant's own state stays its own:** `secrets.yaml`, `.storage/`, the database, logs and the rest of `www/`.
   Anything the sidecar has to replace, such as HACS's folders, is moved aside, not deleted.
 
