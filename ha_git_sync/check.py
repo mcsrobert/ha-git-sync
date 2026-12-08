@@ -4,6 +4,7 @@ import os
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
+import shutil
 import tempfile
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -25,18 +26,22 @@ def check(deploy, placeholders=None):
 
     deploy = Path(deploy).absolute()
     with tempfile.TemporaryDirectory() as tmp:
+        checked = Path(tmp) / 'deploy'
+        shutil.copytree(deploy, checked)
         config = Path(tmp) / 'config'
-        layout(deploy, config)
+        layout(checked, config)
         write_placeholder_secrets(config, placeholders)
         result = check_config.check(str(config))
         lovelace = (result.get('components') or {}).get('lovelace')
-        frontend = lovelace_problems(config, deploy, lovelace) if lovelace else []
-    problems = {}
-    for kind, key in (('errors', 'except'), ('warnings', 'warn')):
-        problems[kind] = {domain: [relative(message, config, deploy) for message in messages if isinstance(message, str)]
-                          for domain, messages in result[key].items()}
-    if frontend:
-        problems['errors'].setdefault('lovelace', []).extend(relative(message, config, deploy) for message in frontend)
+        frontend = lovelace_problems(config, checked, lovelace) if lovelace else []
+        problems = {}
+        for kind, key in (('errors', 'except'), ('warnings', 'warn')):
+            problems[kind] = {domain: [relative(message, config, checked, deploy)
+                                       for message in messages if isinstance(message, str)]
+                              for domain, messages in result[key].items()}
+        if frontend:
+            problems['errors'].setdefault('lovelace', []).extend(
+                relative(message, config, checked, deploy) for message in frontend)
     print(json.dumps(problems, indent=2))
     if any(problems.values()):
         raise Error('Home Assistant check_config reported problems')
@@ -98,8 +103,9 @@ def resource_problems(deploy, resources):
     return problems
 
 
-def relative(message, config, deploy):
-    for prefix in sorted({str(config), str(config.resolve()), str(deploy), str(deploy.resolve())}, key=len, reverse=True):
+def relative(message, *roots):
+    prefixes = {str(root) for root in roots} | {str(root.resolve()) for root in roots}
+    for prefix in sorted(prefixes, key=len, reverse=True):
         message = message.replace(f'{prefix}/', '')
     return message
 
