@@ -14,9 +14,11 @@ Assistant OS is not supported.
 - **`/config` follows the repository.** Every file and folder in the repository is linked into `/config`, and the
   integrations and cards pinned in `hacs.yaml` are installed. That includes dashboards kept in YAML.
 - **Changes apply themselves.** Home Assistant reloads, or restarts when custom integrations changed.
-- **Failures leave Home Assistant running.** A failed check deploys nothing. A failed reload or restart keeps the last
-  deploy and raises a notification in Home Assistant.
+- **Failures leave Home Assistant running.** A failed check deploys nothing. When Home Assistant refuses a reload or
+  restart, it keeps running what it had loaded and shows a notification, though `/config` already holds the new
+  deploy.
 - **Home Assistant's own state stays its own:** `secrets.yaml`, `.storage/`, the database, logs and the rest of `www/`.
+  Anything the sidecar has to replace, such as HACS's folders, is moved aside, not deleted.
 
 ## Not covered
 
@@ -106,8 +108,9 @@ The sidecar mounts Home Assistant's `/config` and reads two files from `/etc/git
 - `ssh`: a read-only deploy key for the repository.
 - `ha-token`: a long-lived access token of an administrator.
 
-On Kubernetes, add it to the Home Assistant pod as a native sidecar. Its startup probe holds Home Assistant back until
-the first deploy is in place. The image runs as user 65533, so set the pod's `fsGroup` to Home Assistant's group.
+On Kubernetes, add it to the Home Assistant pod as a native sidecar, with a Secret at `/etc/git-secret` and an
+`emptyDir` at `/tmp`. Its startup probe holds Home Assistant back until the first deploy is in place. The image runs as
+user 65533, so set the pod's `fsGroup` to Home Assistant's group.
 
 ```yaml
 initContainers:
@@ -200,7 +203,8 @@ lovelace:
 
 Keep dashboards in YAML too, with `mode: yaml` under `lovelace: dashboards:`; `check` loads each one, which
 `check_config` does not. An edited dashboard shows on the next page load. A reload does not pick up changed resources
-or added and removed dashboards; those take a restart.
+or added and removed dashboards; those take a restart, or for resources, an automation that runs
+`lovelace.reload_resources` on the `automation_reloaded` event.
 
 ## When something goes wrong
 
@@ -243,7 +247,7 @@ run on `main` deploys `main` again.
 | `HA_URL` | `http://localhost:8123` | Home Assistant's address. |
 | `HA_TOKEN_FILE` | `/etc/git-secret/ha-token` | The access token. |
 | `GITSYNC_PERIOD` | `1m` | How often to fetch. |
-| `GITSYNC_SSH_KNOWN_HOSTS_FILE` | GitHub's keys | |
+| `GITSYNC_SSH_KNOWN_HOSTS_FILE` | GitHub's keys | The SSH host keys to trust. |
 
 Other [git-sync settings](https://github.com/kubernetes/git-sync#parameters) work too, but keep the image's
 `GITSYNC_ROOT`, `GITSYNC_LINK`, `GITSYNC_REF` and `GITSYNC_EXECHOOK_COMMAND`.
