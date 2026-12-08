@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/mcsrobert/ha-git-sync/compare/v0.5.0...v0.5.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **check:** isolate the deploy tree during check_config ([56eb480](https://github.com/mcsrobert/ha-git-sync/commit/56eb480389ba9977d3bdef96b8c14dc03c61e897))
+
 ## [0.5.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 
