@@ -160,15 +160,31 @@ class CheckTest(Deploy):
         self.assertEqual(sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*')), before)
         self.assertIn('passed', log.getvalue())
 
+    def test_leaves_the_deploy_tree_untouched_when_check_config_writes_through_links(self):
+        self.write('custom_components/x/__init__.py', 'VALUE = 1\n')
+        before = sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*'))
+
+        def write_bytecode(config):
+            cache = config / 'custom_components' / 'x' / '__pycache__'
+            cache.mkdir()
+            (cache / '__init__.cpython-314.pyc').write_bytes(b'pyc')
+            return {'except': {}, 'warn': {}}
+
+        with self.fake_check_config(write_bytecode), contextlib.redirect_stdout(io.StringIO()):
+            check(self.deploy)
+        self.assertEqual(sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*')), before)
+
     def test_reports_problems_with_paths_relative_to_the_config(self):
         def result(config):
-            return {'except': {'automation': [f'{config}/automations/a.yaml is bad']},
+            resolved = (config / 'automations' / 'a.yaml').resolve()
+            return {'except': {'automation': [f'{config}/automations/a.yaml is bad', f'{resolved} is resolved']},
                     'warn': {'template': [f'{self.deploy.resolve()}/includes/template.yaml is odd']}}
 
         with self.fake_check_config(result), contextlib.redirect_stdout(io.StringIO()) as log:
             with self.assertRaisesRegex(Error, 'reported problems'):
                 check(self.deploy)
         self.assertIn('"automations/a.yaml is bad"', log.getvalue())
+        self.assertIn('"automations/a.yaml is resolved"', log.getvalue())
         self.assertIn('"includes/template.yaml is odd"', log.getvalue())
 
     def lovelace(self, **lovelace):
