@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.5.1...v0.6.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **hook:** The sidecar restarts Home Assistant for more changes: when the configuration needs an integration Home Assistant has not loaded, or changes or drops configuration without a reload service, such as logger:, http:, recorder: or lovelace dashboards:. After each reload it also calls lovelace.reload_resources. Upgrade the check action with the image; the first deploy the new check builds restarts Home Assistant once.
+
+### Features
+
+* **hook:** restart when configuration read only at startup changes ([5ae32a4](https://github.com/mcsrobert/ha-git-sync/commit/5ae32a4f4457eaba847d55651abb7909b3493759))
+
+
+### Bug Fixes
+
+* **hook:** reload dashboard resources after reload_all ([dbe854d](https://github.com/mcsrobert/ha-git-sync/commit/dbe854d928b5b5560a8f3bed7bad232070e996b1))
+
 ## [0.5.1](https://github.com/mcsrobert/ha-git-sync/compare/v0.5.0...v0.5.1) (2026-12-13)
 
 
