@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/mcsrobert/ha-git-sync/compare/v0.5.0...v0.5.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **check:** isolate the deploy tree during check_config ([56eb480](https://github.com/mcsrobert/ha-git-sync/commit/56eb480389ba9977d3bdef96b8c14dc03c61e897))
+* **deps:** update python docker tag to v3.15.3 ([14f5c50](https://github.com/mcsrobert/ha-git-sync/commit/14f5c503db81e807d0aa68a4485718f112115231))
+
 ## [0.5.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 
