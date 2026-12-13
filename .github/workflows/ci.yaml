@@ -86,7 +86,7 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -q -m 'Add the fixture'
       - name: Check the fixture
-        uses: $/check
+        uses: ./ha-git-sync/check
         with:
           home-assistant-version: 2026.12.2
           secrets: .github/check-secrets.yaml
