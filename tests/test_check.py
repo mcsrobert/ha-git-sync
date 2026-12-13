@@ -14,6 +14,7 @@ import yaml
 from ha_git_sync.__main__ import main
 from ha_git_sync.check import PLACEHOLDER, check, layout, parse_check_secrets, secret_names, write_placeholder_secrets
 from ha_git_sync.errors import Error
+from ha_git_sync.layout import STARTUP
 
 
 class Deploy(unittest.TestCase):
@@ -134,9 +135,21 @@ class CheckTest(Deploy):
         class HomeAssistantError(Exception):
             pass
 
+        class Loader(yaml.SafeLoader):
+            pass
+
+        Loader.add_multi_constructor('!', lambda loader, tag, node: f'{tag} {loader.construct_scalar(node)}')
+
         def load_yaml_dict(path, secrets):
+            class Secrets(Loader):
+                pass
+
+            if hasattr(secrets, 'get'):
+                Secrets.add_constructor('!secret', lambda loader, node: secrets.get(str(path), node.value))
+            else:
+                Secrets.add_constructor('!secret', lambda loader, node: PLACEHOLDER)
             try:
-                return yaml.safe_load(Path(path).read_text()) or {}
+                return yaml.load(Path(path).read_text(), Secrets) or {}
             except yaml.YAMLError as error:
                 raise HomeAssistantError('invalid YAML') from error
 
@@ -145,20 +158,55 @@ class CheckTest(Deploy):
         scripts.check_config = types.SimpleNamespace(check=check)
         exceptions = types.SimpleNamespace(HomeAssistantError=HomeAssistantError)
         util_yaml = types.SimpleNamespace(Secrets=lambda path: None, load_yaml_dict=load_yaml_dict)
+        components = types.ModuleType('homeassistant.components')
+        components.__file__ = str(self.tmp / 'components' / '__init__.py')
         homeassistant = types.ModuleType('homeassistant')
         homeassistant.scripts = scripts
+        homeassistant.components = components
+        bootstrap = types.SimpleNamespace(CORE_INTEGRATIONS={'homeassistant'}, DEFAULT_INTEGRATIONS={'sensor'})
         return mock.patch.dict(sys.modules, {'homeassistant': homeassistant, 'homeassistant.scripts': scripts,
+                                             'homeassistant.bootstrap': bootstrap,
+                                             'homeassistant.components': components,
                                              'homeassistant.exceptions': exceptions,
                                              'homeassistant.util.yaml': util_yaml})
 
-    def test_checks_the_layout_with_placeholder_secrets_and_leaves_the_deploy_tree_untouched(self):
+    def test_checks_the_layout_with_placeholder_secrets_and_adds_only_the_startup_file(self):
         before = sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*'))
         with self.fake_check_config({'except': {}, 'warn': {}}), contextlib.redirect_stdout(io.StringIO()) as log:
             check(self.deploy)
         self.assertEqual(self.seen['secrets'], {'home_latitude': PLACEHOLDER, 'quoted name': PLACEHOLDER})
         self.assertIn('!include_dir_merge_list automations', self.seen['configuration'])
-        self.assertEqual(sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*')), before)
+        self.assertEqual(sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*')),
+                         sorted([*before, Path(STARTUP)]))
         self.assertIn('passed', log.getvalue())
+
+    def test_writes_what_only_a_restart_applies_from_the_checked_layout(self):
+        self.write('configuration.yaml', 'logger:\n  default: info\nautomation: !include automations.yaml\n'
+                   'sensor:\n  - platform: x\n')
+        self.write('custom_components/x/services.yaml', 'reload:\n')
+        (self.tmp / 'components' / 'automation').mkdir(parents=True)
+        (self.tmp / 'components' / 'automation' / 'services.yaml').write_text('reload:\ntrigger:\n')
+        with self.fake_check_config({'except': {}, 'warn': {}}), contextlib.redirect_stdout(io.StringIO()):
+            check(self.deploy)
+        lines = dict(line.split(' ') for line in (self.deploy / STARTUP).read_text().splitlines())
+        self.assertEqual({name: value == '-' for name, value in lines.items()},
+                         {'automation': True, 'homeassistant': False, 'logger': False, 'sensor': False, 'x': True})
+
+    def test_hashes_which_secret_the_configuration_uses(self):
+        def hashed(secret):
+            self.write('configuration.yaml', f'recorder:\n  db_url: !secret {secret}\n')
+            with self.fake_check_config({'except': {}, 'warn': {}}), contextlib.redirect_stdout(io.StringIO()):
+                check(self.deploy)
+            self.assertEqual(self.seen['secrets'][secret], PLACEHOLDER)
+            return (self.deploy / STARTUP).read_text()
+
+        self.assertNotEqual(hashed('db_a'), hashed('db_b'))
+
+    def test_writes_no_startup_file_when_the_check_fails(self):
+        with self.fake_check_config({'except': {'logger': ['bad']}, 'warn': {}}), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(Error):
+            check(self.deploy)
+        self.assertFalse((self.deploy / STARTUP).exists())
 
     def test_leaves_the_deploy_tree_untouched_when_check_config_writes_through_links(self):
         self.write('custom_components/x/__init__.py', 'VALUE = 1\n')
@@ -172,7 +220,8 @@ class CheckTest(Deploy):
 
         with self.fake_check_config(write_bytecode), contextlib.redirect_stdout(io.StringIO()):
             check(self.deploy)
-        self.assertEqual(sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*')), before)
+        self.assertEqual(sorted(path.relative_to(self.deploy) for path in self.deploy.rglob('*')),
+                         sorted([*before, Path(STARTUP)]))
 
     def test_reports_problems_with_paths_relative_to_the_config(self):
         def result(config):

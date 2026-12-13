@@ -192,6 +192,10 @@ cards:
         self.write('hacs.yaml', 'cards:\n  - repository: o/.card\n    version: v1\n    asset: card.js\n')
         self.assertFails('installs only visible directories')
 
+    def test_rejects_the_file_check_writes(self):
+        self.write('.ha-git-sync-startup/x', '')
+        self.assertFails('check writes .ha-git-sync-startup')
+
     def test_rejects_a_pinned_integration_the_repository_already_has(self):
         self.write('custom_components/a/manifest.json', '{"domain": "a"}')
         self.install_zip(zip_bytes({'manifest.json': '{"domain": "a"}'}))

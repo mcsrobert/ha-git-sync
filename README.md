@@ -13,7 +13,9 @@ Assistant OS is not supported.
   secrets, `check_config` passes, YAML dashboards load and card resources match the pinned cards.
 - **`/config` follows the repository.** Every file and folder in the repository is linked into `/config`, and the
   integrations and cards pinned in `hacs.yaml` are installed. That includes dashboards kept in YAML.
-- **Changes apply themselves.** Home Assistant reloads, or restarts when custom integrations changed.
+- **Changes apply themselves.** Home Assistant reloads, or restarts when a change needs it: when custom integrations
+  changed, the configuration uses an integration Home Assistant has not loaded, or configuration it reads only at
+  startup changed, such as `logger:`, `http:` or `recorder:`.
 - **Failures leave Home Assistant running.** A failed check deploys nothing. A failed reload or restart keeps the last
   deploy and raises a notification in Home Assistant.
 - **Home Assistant's own state stays its own:** `secrets.yaml`, `.storage/`, the database, logs and the rest of `www/`.
@@ -33,6 +35,7 @@ main ─────────> check ─> promote ─> deployed ─> sidecar 
 ```
 
 - **`check`** (GitHub Action) scans for secrets, downloads what `hacs.yaml` pins and runs `check_config` on the result.
+  It notes which parts of the configuration Home Assistant reads only at startup, so the sidecar knows when to restart.
 - **`promote`** (GitHub Action) commits that tree to the `deployed` branch, with a `Source-Commit:` trailer naming the
   `main` commit.
 - **The sidecar** runs [git-sync](https://github.com/kubernetes/git-sync) on `deployed`. Its hook links each commit
@@ -199,15 +202,16 @@ lovelace:
 ```
 
 Keep dashboards in YAML too, with `mode: yaml` under `lovelace: dashboards:`; `check` loads each one, which
-`check_config` does not. An edited dashboard or changed resource shows on the next page load. Added and removed
-dashboards take a restart.
+`check_config` does not. An edited dashboard or changed resource shows on the next page load. Adding or removing a
+dashboard restarts Home Assistant.
 
 ## When something goes wrong
 
 The sidecar raises a notification in Home Assistant when:
 
 - A reload or restart fails. Home Assistant checks the configuration against the integrations it is running, so when a
-  change needs new integrations, restart it yourself. A refused restart stays due for the next deploy.
+  change needs new versions of custom integrations, restart it yourself. A refused restart stays due for the next
+  deploy.
 - `deployed` holds a commit `promote` did not make. Nothing is installed until `promote` runs again.
 - The UI editors saved `automations.yaml`, `scripts.yaml` or `scenes.yaml`. Your configuration does not load them: move
   the change into Git and delete the file.
@@ -224,6 +228,25 @@ run on `main` deploys `main` again.
    runs on the new configuration.
 
 ## Reference
+
+### When the sidecar restarts
+
+Home Assistant reloads every integration that has a reload service, its core settings, themes and dashboard resources.
+The sidecar restarts it instead when the deploy changes:
+
+- `custom_components/`.
+- The integrations Home Assistant loads, when it needs a new one, such as for a first `template:` or
+  `- platform: rest`. Those it loads anyway, such as `input_boolean`, or as a dependency, such as `recorder` with
+  `default_config:`, only reload. Integrations set up in the UI are not known to `check`, so adding YAML for one
+  restarts once. An integration the configuration no longer uses goes with the reload if it has a reload service,
+  and with a restart otherwise.
+- The configuration of an integration without a reload service, such as `logger:`, `http:` or `recorder:`, and of a
+  platform whose integration has none.
+- The parts of `homeassistant:`, `frontend:` and `lovelace:` the reloads leave out, such as `auth_providers:`,
+  `extra_module_url:` and `dashboards:`.
+
+The first deploy of a new setup, and the first after upgrading to a release that does this, restart Home Assistant
+once: the sidecar cannot tell what Home Assistant loaded before it.
 
 ### What the sidecar writes in `/config`
 

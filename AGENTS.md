@@ -19,8 +19,9 @@ image/hook          git-sync's exechook; runs the sidecar in ha_git_sync/sidecar
 image/ready         Startup probe and Docker health check; runs ha_git_sync/sidecar.py's ready()
 check/action.yaml   Composite action: gitleaks, build the deploy tree, check_config, upload it
 promote/action.yaml Composite action: download the deploy tree and run promote.sh
-ha_git_sync/        Python: build (hacs.yaml downloads) and check (check_config) for the check action, sidecar (link
-                    into /config, reload or restart, notify) for the image, and layout, which both share
+ha_git_sync/        Python: build (hacs.yaml downloads), check (check_config) and startup (what needs a restart) for
+                    the check action, sidecar (link into /config, reload or restart, notify) for the image, and
+                    layout, which both share
 default.json        Renovate preset for configuration repositories
 tests/              Unit tests, test_hook.py, which runs the sidecar in-process, and test_sidecar.py, which runs the
                     image in Docker
@@ -33,7 +34,11 @@ The actions and the image change together, so keep them consistent in one change
 - `promote` writes the `deployed` branch; the image follows it (`GITSYNC_REF`).
 - Each deploy commit carries a `Source-Commit:` trailer. The hook only installs and reloads commits with one. Keep this
   check: it stands in for branch protection, which GitHub Free does not offer private repositories.
-- The deploy tree is the repository without `.github`, plus `custom_components/` and `www/community/`.
+- The deploy tree is the repository without `.github`, plus `custom_components/`, `www/community/` and
+  `.ha-git-sync-startup`, which `check` writes with `ha_git_sync/startup.py`: a line per integration Home Assistant
+  loads, `-` when `reload_all` reloads it and otherwise a hash of its configuration only a restart applies, plus a
+  hash per platform without reload. The sidecar restarts for a new line or hash and for a hash that is gone
+  (`needs_restart()`); it never parses YAML.
 - `ha_git_sync/layout.py` decides how a deploy tree appears in `/config`: `check` lays it out with `layout()` and the
   sidecar links what `linked()` returns. `test_sidecar.py` compares the two.
 - The image has only the standard library: `sidecar.py` and the modules it imports must not import PyYAML or other

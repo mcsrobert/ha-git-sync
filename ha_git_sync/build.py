@@ -10,7 +10,7 @@ import tempfile
 from . import sources
 from .errors import Error
 from .github import unzip
-from .layout import EDITOR_FILES, INSTALLED
+from .layout import EDITOR_FILES, INSTALLED, STARTUP
 
 EXCLUDED = ('.github',)
 BLUEPRINT_DOMAINS = ('automation', 'script', 'template')
@@ -72,6 +72,8 @@ def check_rules(files):
         parts = PurePosixPath(name).parts
         if any(part.casefold() == 'secrets.yaml' for part in parts):
             raise Error(f'{name}: keep secrets.yaml out of the repository; Home Assistant reads it from /config')
+        if parts[0] == STARTUP:
+            raise Error(f'{name}: check writes {STARTUP} into the deploy tree; remove it from the repository')
         if parts[0] == 'www':
             raise Error(f'{name}: www/ is not deployed; pin dashboard cards in hacs.yaml')
         if name in EDITOR_FILES:

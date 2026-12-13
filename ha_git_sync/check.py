@@ -1,4 +1,5 @@
-"""Run Home Assistant's check_config on a deploy tree, laid out the way the sidecar links it into /config."""
+"""Run Home Assistant's check_config on a deploy tree, laid out the way the sidecar links it into /config, and write
+what of the configuration only a restart applies into the tree once it passes."""
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -12,7 +13,8 @@ import yaml
 
 from . import sources
 from .errors import Error
-from .layout import CARDS, COMPONENTS, CURRENT, layout
+from .layout import CARDS, COMPONENTS, CURRENT, STARTUP, layout
+from .startup import startup
 
 INSTALLED_ROOTS = (COMPONENTS, 'www')
 PLACEHOLDER = 'check-config-placeholder'
@@ -42,10 +44,27 @@ def check(deploy, placeholders=None):
         if frontend:
             problems['errors'].setdefault('lovelace', []).extend(
                 relative(message, config, checked, deploy) for message in frontend)
-    print(json.dumps(problems, indent=2))
-    if any(problems.values()):
-        raise Error('Home Assistant check_config reported problems')
-    print('Home Assistant check_config passed')
+        print(json.dumps(problems, indent=2))
+        if any(problems.values()):
+            raise Error('Home Assistant check_config reported problems')
+        print('Home Assistant check_config passed')
+        lines = startup_lines(config)
+    (deploy / STARTUP).write_text(''.join(f'{line}\n' for line in lines))
+
+
+def startup_lines(config):
+    """What of the configuration only a restart applies, for the sidecar; see startup.py."""
+    from homeassistant.bootstrap import CORE_INTEGRATIONS, DEFAULT_INTEGRATIONS
+    import homeassistant.components
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.util.yaml import load_yaml_dict
+
+    try:
+        loaded = load_yaml_dict(config / 'configuration.yaml', SecretNames())
+    except HomeAssistantError as error:
+        raise Error(f'cannot load configuration.yaml: {error}') from None
+    return startup(loaded, (config / COMPONENTS, Path(homeassistant.components.__file__).parent),
+                   CORE_INTEGRATIONS | DEFAULT_INTEGRATIONS)
 
 
 def lovelace_problems(config, deploy, lovelace):
@@ -101,6 +120,14 @@ def resource_problems(deploy, resources):
     for name in sorted(set(cards) - loaded):
         problems.append(f'Card {name} in hacs.yaml has no resource under lovelace: resources:')
     return problems
+
+
+class SecretNames:
+    """Stands in for secrets.yaml with the name of each secret, which the placeholders all share a value for, so a
+    configuration that uses another secret hashes differently."""
+
+    def get(self, requester, name):
+        return f'!secret {name}'
 
 
 def relative(message, *roots):

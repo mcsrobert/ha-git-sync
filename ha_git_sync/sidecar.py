@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 
 from .errors import Error
-from .layout import CARDS, COMPONENTS, CURRENT, EDITOR_FILES, INSTALLED, linked
+from .layout import CARDS, COMPONENTS, CURRENT, EDITOR_FILES, INSTALLED, LOADED, STARTUP, linked
 
 CONFIG = Path('/config')
 MARKER = '.git-sync'
@@ -88,8 +88,11 @@ class Sidecar:
         names = linked(snapshot)
         self.take_over(commit, names)
         installed = self.lines('installed')
+        changed = needs_restart(startup(self.state / 'trees' / installed[1] if len(installed) == 4 else None),
+                                startup(snapshot))
         if components != (installed[2] if len(installed) == 4 else ''):
-            self.write('restart', commit)
+            changed.add(COMPONENTS)
+        self.restart_due(commit, changed)
         self.switch(content)
         if content != (installed[1] if len(installed) == 4 else ''):
             touch(snapshot)
@@ -151,8 +154,18 @@ class Sidecar:
         if (path / MARKER).is_file():
             self.discard(path)
         elif path.is_dir() and any(entry.is_dir() for entry in path.iterdir()):
-            self.write('restart', commit)
+            self.restart_due(commit, {COMPONENTS})
             aside(path)
+
+    def restart_due(self, commit, changed):
+        """Note that Home Assistant needs a restart, and what changed, until a restart succeeds."""
+        if changed:
+            self.write('restart', commit, *sorted(changed | set(self.pending_restart())))
+
+    def pending_restart(self):
+        """What the due restart is for. An earlier version named nothing, and restarted only for integrations."""
+        lines = self.lines('restart')
+        return (lines[1:] or [COMPONENTS]) if lines else []
 
     def switch(self, content):
         """Point current at the snapshot in one step, so Home Assistant sees the old tree or the new one."""
@@ -227,19 +240,21 @@ class Sidecar:
             raise Error('Home Assistant is still starting; retrying later')
         self.remove('applied')
         if self.read('restart'):
+            changed = summary(self.pending_restart())
             status, body = self.api('services/homeassistant/restart', {})
             if status == 'closed':
                 status = 200  # Home Assistant may stop before it answers.
             self.answered(status)
             if status == 200:
-                print(f'Restarting Home Assistant with {built_from[:7]}, because integrations changed')
+                print(f'Restarting Home Assistant with {built_from[:7]}, because {changed} changed')
                 self.remove('restart')
             else:
                 self.notify('restart', 'Home Assistant not restarted',
                             f'Home Assistant refused to restart with {built_from[:7]} (HTTP {status}), so it keeps '
-                            'running the integrations it had, and the next deploy tries again. It checks the '
-                            'configuration with the integrations it runs, so if its answer is about an integration '
-                            f'this deploy changed, restart Home Assistant yourself.\n\n{excerpt(body)}')
+                            f'running what it loaded when it started, and the next deploy tries again. Changed: '
+                            f'{changed}. It checks the configuration with the integrations it runs, so if its answer '
+                            'is about an integration this deploy changed, restart Home Assistant yourself.'
+                            f'\n\n{excerpt(body)}')
         else:
             status, body = self.api('services/homeassistant/reload_all', {})
             self.answered(status)
@@ -334,6 +349,29 @@ def ready(config=CONFIG):
     sidecar = Sidecar(config, None, '')
     return bool(sidecar.read('installed') and (readlink(sidecar.root / 'current') or '').startswith('state/trees/')
                 and (sidecar.root / 'current' / 'configuration.yaml').is_file())
+
+
+def startup(tree):
+    """What check wrote about a deploy: each integration Home Assistant loads, as LOADED, and each part of the
+    configuration it applies only when it starts, as a hash. A tree without the file, such as none at all or one an
+    earlier version of check built, has no names, so a restart is due once."""
+    try:
+        lines = (tree / STARTUP).read_text().splitlines() if tree else []
+    except FileNotFoundError:
+        lines = []
+    return dict(line.partition(' ')[::2] for line in lines)
+
+
+def needs_restart(before, after):
+    """The names from startup() that need a restart to go from before to after: one that is new or has a new hash,
+    and a hash that is gone. An integration Home Assistant no longer uses goes with the next reload."""
+    return ({name for name, value in after.items() if before.get(name) != value}
+            | {name for name, value in before.items() if name not in after and value != LOADED})
+
+
+def summary(names, shown=10):
+    rest = len(names) - shown
+    return ', '.join(names[:shown]) + (f' and {rest} more' if rest > 0 else '')
 
 
 def excerpt(body):
