@@ -90,3 +90,20 @@ jobs:
         with:
           home-assistant-version: 2026.12.2
           secrets: .github/check-secrets.yaml
+
+  ci:
+    if: ${{ always() }}
+    needs: [lint, test, action]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in ${RESULTS}; do
+            if [[ "${result}" != "success" && "${result}" != "skipped" ]]; then
+              echo "Failed: ${RESULTS}"
+              exit 1
+            fi
+          done
