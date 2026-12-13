@@ -116,6 +116,33 @@ class HookTest(DeployTest):
         self.assertEqual(self.hook(second).returncode, 0)
         self.assertGreater(home.stat().st_mtime, 1, 'a retried install left the checkout times')
 
+    def test_reloads_the_dashboard_resources_after_the_configuration(self):
+        self.ha.start()
+        self.ha.state = 'RUNNING'
+        first = self.deploy({'configuration.yaml': 'v1'}, source='a' * 40)
+        self.assertEqual(self.hook(first).returncode, 0)
+        paths = [call[1] for call in self.ha.posts('/reload_all') + self.ha.posts('/reload_resources')]
+        self.assertEqual(paths, ['/api/services/homeassistant/reload_all', '/api/services/lovelace/reload_resources'])
+        self.assertLess(self.ha.calls.index(self.ha.posts('/reload_all')[0]),
+                        self.ha.calls.index(self.ha.posts('/reload_resources')[0]))
+
+        self.ha.resources_status = 400
+        storage = self.deploy({'configuration.yaml': 'v2'}, source='b' * 40)
+        self.assertEqual(self.hook(storage).returncode, 0)
+        self.assertEqual(len(self.ha.posts('/reload_resources')), 2)
+        self.assertEqual(self.ha.notifications(), [], 'notified when resources are kept in storage')
+
+        self.ha.resources_status = 500
+        broken = self.deploy({'configuration.yaml': 'v3'}, source='c' * 40)
+        self.assertEqual(self.hook(broken).returncode, 0)
+        self.assertIn('HTTP 500', self.ha.notifications('reload')[0]['message'])
+
+        self.ha.status = 500
+        self.ha.resources_status = 200
+        refused = self.deploy({'configuration.yaml': 'v4'}, source='d' * 40)
+        self.assertEqual(self.hook(refused).returncode, 0)
+        self.assertEqual(len(self.ha.posts('/reload_resources')), 3, 'reloaded resources of a refused configuration')
+
     def test_rollback_after_startup_reloads_the_restored_configuration(self):
         self.ha.start()
         self.ha.state = 'RUNNING'
