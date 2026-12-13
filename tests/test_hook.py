@@ -10,6 +10,7 @@ import types
 import unittest
 
 from ha_git_sync import sidecar
+from ha_git_sync.layout import STARTUP
 
 from helpers import DeployTest, Server, git
 
@@ -115,6 +116,47 @@ class HookTest(DeployTest):
         (self.config / '.git-sync/state/installed').write_text(installed)  # Stopped after the switch.
         self.assertEqual(self.hook(second).returncode, 0)
         self.assertGreater(home.stat().st_mtime, 1, 'a retried install left the checkout times')
+
+    def test_restarts_when_configuration_applied_only_at_startup_changed(self):
+        self.ha.start()
+        self.ha.state = 'RUNNING'
+        before_check_wrote_it = self.deploy({'configuration.yaml': 'v1'}, source='a' * 40)
+        self.assertEqual(self.hook(before_check_wrote_it).returncode, 0)
+        self.assertEqual(self.ha.posts('/restart'), [])
+
+        first = self.deploy({STARTUP: 'automation 1\nlogger 1\n'}, source='b' * 40)
+        output = self.hook(first)
+        self.assertEqual(len(self.ha.posts('/restart')), 1, 'did not restart for the first startup file')
+        self.assertIn('because automation, logger changed', output.stdout)
+        self.assertFalse((self.config / STARTUP).exists(), 'linked the startup file into /config')
+
+        reload = self.deploy({'configuration.yaml': 'v2'}, source='c' * 40)
+        self.assertEqual(self.hook(reload).returncode, 0)
+        self.assertEqual(len(self.ha.posts('/restart')), 1, 'restarted although only the reloaded part changed')
+        self.assertEqual(len(self.ha.posts('/reload_all')), 2)
+
+        self.ha.status = 500
+        logger = self.deploy({STARTUP: 'automation 1\nlogger 2\n'}, source='d' * 40)
+        self.assertEqual(self.hook(logger).returncode, 0)
+        self.assertIn('Changed: logger.', self.ha.notifications('restart')[0]['message'])
+        self.ha.status = 200
+        added = self.deploy({STARTUP: 'automation 1\nhttp 1\nlogger 2\n'}, source='e' * 40)
+        output = self.hook(added)
+        self.assertEqual(len(self.ha.posts('/restart')), 3)
+        self.assertIn('because http, logger changed', output.stdout, 'forgot what a refused restart was for')
+
+        settled = self.deploy({'configuration.yaml': 'v3'}, source='f' * 40)
+        self.assertEqual(self.hook(settled).returncode, 0)
+        self.assertEqual(len(self.ha.posts('/restart')), 3)
+
+    def test_keeps_the_reason_for_a_restart_an_earlier_version_left_due(self):
+        self.ha.start()
+        self.ha.state = 'RUNNING'
+        first = self.deploy({STARTUP: 'logger 1\n'}, source='a' * 40)
+        self.assertEqual(self.hook(first).returncode, 0)
+        (self.config / '.git-sync/state/restart').write_text(f'{first}\n')
+        second = self.deploy({STARTUP: 'logger 2\n'}, source='b' * 40)
+        self.assertIn('because custom_components, logger changed', self.hook(second).stdout)
 
     def test_reloads_the_dashboard_resources_after_the_configuration(self):
         self.ha.start()

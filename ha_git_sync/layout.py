@@ -6,6 +6,10 @@ COMPONENTS = 'custom_components'
 CARDS = 'www/community'
 INSTALLED = (COMPONENTS, CARDS)
 EDITOR_FILES = ('automations.yaml', 'scripts.yaml', 'scenes.yaml')
+# Written by check into the deploy tree: the integrations Home Assistant loads, and what of the configuration it applies
+# only when it starts. A loaded integration without such configuration has the value LOADED.
+STARTUP = '.ha-git-sync-startup'
+LOADED = '-'
 
 
 def linked(tree):
