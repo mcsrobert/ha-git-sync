@@ -171,6 +171,7 @@ class HomeAssistant:
         self.redirect = None
         self.drop_notifications = False
         self.notification_status = 200
+        self.resources_status = 200
         self.calls = []
         self.notes = []
         self.running = False
@@ -226,6 +227,8 @@ class HomeAssistant:
                 if self.path.endswith(('/reload_all', '/restart')) and ha.status != 200:
                     body = ha.message if isinstance(ha.message, bytes) else {'message': ha.message}
                     return self.respond(ha.status, body)
+                if self.path.endswith('/lovelace/reload_resources') and ha.resources_status != 200:
+                    return self.respond(ha.resources_status, {'message': ha.message})
                 if self.path.endswith('/restart') and ha.restart_closes:
                     self.close_connection = True
                     return

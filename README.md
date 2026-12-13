@@ -199,8 +199,8 @@ lovelace:
 ```
 
 Keep dashboards in YAML too, with `mode: yaml` under `lovelace: dashboards:`; `check` loads each one, which
-`check_config` does not. An edited dashboard shows on the next page load. A reload does not pick up changed resources
-or added and removed dashboards; those take a restart.
+`check_config` does not. An edited dashboard or changed resource shows on the next page load. Added and removed
+dashboards take a restart.
 
 ## When something goes wrong
 

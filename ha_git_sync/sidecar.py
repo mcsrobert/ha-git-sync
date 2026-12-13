@@ -244,12 +244,21 @@ class Sidecar:
             status, body = self.api('services/homeassistant/reload_all', {})
             self.answered(status)
             if status == 200:
+                status, body = self.reload_resources()
+            if status == 200:
                 print(f'Reloaded Home Assistant with {built_from[:7]}')
             else:
                 self.notify('reload', 'Configuration not reloaded',
                             f'Reloading {built_from[:7]} failed with HTTP {status}: {excerpt(body)}')
         if status == 200:
             self.write('applied', content)
+
+    def reload_resources(self):
+        """Reload the dashboard resources, which reload_all leaves out: a card update changes their ?v=. Home
+        Assistant answers 400 when it keeps its resources in storage instead of YAML, which leaves nothing to do."""
+        status, body = self.api('services/lovelace/reload_resources', {})
+        self.answered(status)
+        return (200, b'') if status == 400 else (status, body)
 
     def api(self, path, data=None):
         """Call Home Assistant's API and return the HTTP status and body. Without a status, it is why there is none:
