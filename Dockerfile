@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM registry.k8s.io/git-sync/git-sync:v4.8.1@sha256:6eabb33faf08810811756f364a8e2ec9a3a2622363352e469f7bef78cc2294f5 AS git-sync
 
-FROM python:3.15.3-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
+FROM python:3.15.3-slim-trixie@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
 
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends git openssh-client \
