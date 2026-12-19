@@ -88,7 +88,7 @@ jobs:
       - name: Check the fixture
         uses: $/check
         with:
-          home-assistant-version: 2026.12.2
+          home-assistant-version: 2026.12.3
           secrets: .github/check-secrets.yaml
 
   ci:
