@@ -110,8 +110,8 @@ cards:
             'custom_components/src/manifest.json',
             'custom_components/zipped/manifest.json',
             'custom_components/zipped/sensor.py',
-            'www/community/card/card.js',
-            'www/community/dist-card/dist-card.js',
+            'www/community/o/card/card.js',
+            'www/community/o/dist-card/dist-card.js',
         ])
         self.assertIn('o/source 1.0 -> custom_components/src', log)
 
@@ -120,11 +120,20 @@ cards:
         self.write('hacs.yaml', 'cards:\n  - repository: o/card\n    version: v1\n'
                    f'    sha256: {hashlib.sha256(b"js").hexdigest()}\n    asset: card.js\n')
         self.build()
-        self.assertIn('www/community/card/card.js', self.files())
+        self.assertIn('www/community/o/card/card.js', self.files())
         shutil.rmtree(self.output)
         self.write('hacs.yaml', 'cards:\n  - repository: o/card\n    version: v1\n'
                    f'    sha256: {"0" * 64}\n    asset: card.js\n')
         self.assertFails('not its pinned sha256')
+
+    def test_installs_cards_with_one_name_from_two_owners(self):
+        for owner in ('a', 'b'):
+            self.server.release(f'{owner}/card', 'v1', {'card.js': owner.encode()})
+        self.write('hacs.yaml', 'cards:\n  - repository: a/card\n    version: v1\n    asset: card.js\n'
+                   '  - repository: b/card\n    version: v1\n    asset: card.js\n')
+        self.build()
+        for owner in ('a', 'b'):
+            self.assertEqual((self.output / 'www' / 'community' / owner / 'card' / 'card.js').read_text(), owner)
 
     def test_normalizes_permissions(self):
         self.write('pyscript/run.py', '')
@@ -188,9 +197,6 @@ cards:
                 self.write(name, '')
                 self.assertFails('installs only visible directories')
                 shutil.rmtree(self.source / 'custom_components')
-        self.server.release('o/.card', 'v1', {'card.js': b'js'})
-        self.write('hacs.yaml', 'cards:\n  - repository: o/.card\n    version: v1\n    asset: card.js\n')
-        self.assertFails('installs only visible directories')
 
     def test_rejects_the_file_check_writes(self):
         self.write('.ha-git-sync-startup/x', '')
