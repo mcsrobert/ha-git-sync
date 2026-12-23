@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **check:** Cards install into www/community/<owner>/<repository>. Change each resource from /local/community/<repository>/<file> to /local/community/<owner>/<repository>/<file>, with the owner and repository as in hacs.yaml, in the same pull request as the upgrade of the actions. The Renovate preset now updates only these URLs and no longer reads # renovate: repository= comments, so remove them. For a card pinned by commit to a tag without a GitHub release, change ?v= by hand.
+
+### Features
+
+* **check:** install cards under their owner ([e73faf6](https://github.com/mcsrobert/ha-git-sync/commit/e73faf66493cc8368e9bf247eacb4c3104cc9f77))
+
+
+### Bug Fixes
+
+* **deps:** update python:3.15.3-slim-trixie docker digest to 614f360 ([e3e0e11](https://github.com/mcsrobert/ha-git-sync/commit/e3e0e11c969039e5e7318173c31ee5eafbdd3ad8))
+
 ## [0.6.0](https://github.com/mcsrobert/ha-git-sync/compare/v0.5.1...v0.6.0) (2026-12-13)
 
 
