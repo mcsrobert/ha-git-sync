@@ -44,35 +44,32 @@ class ResourceManagerTest(unittest.TestCase):
 
     def extract(self, text):
         pattern = self.MANAGER['matchStrings'][0].replace('(?<', '(?P<')
-        return [{key: value for key, value in match.groupdict().items() if value}
-                for match in re.finditer(pattern, text)]
+        return [match.groupdict() for match in re.finditer(pattern, text)]
 
     def test_captures_the_repository_and_version_of_each_resource(self):
         text = ('lovelace:\n  resource_mode: yaml\n  resources:\n'
-                '    # renovate: repository=RomRider/apexcharts-card\n'
-                '    - url: /local/community/apexcharts-card/apexcharts-card.js?v=v2.2.3\n      type: module\n'
-                '    # renovate: datasource=github-tags repository=o/card\n'
-                '    - type: module\n      url: "/local/community/card/card.js?v=V2.4.11"\n'
-                '    - url: /local/community/other/other.js?v=1.0.0\n')
-        self.assertEqual(self.extract(text), [
+                '    - url: /local/community/RomRider/apexcharts-card/apexcharts-card.js?v=v2.2.3\n      type: module\n'
+                '    - type: module\n      url: "/local/community/o/card/dist/card.js?v=V2.4.11"\n'
+                '    - {url: /local/community/o/flow/flow.js?v=1.0.0+build, type: module}\n')
+        expected = [
             {'depName': 'RomRider/apexcharts-card', 'currentValue': 'v2.2.3'},
-        ])
-        text = text.replace('    - type: module\n      url:', '    - url:')
-        self.assertEqual(self.extract(text)[1], {'depName': 'o/card', 'datasource': 'github-tags',
-                                                 'currentValue': 'V2.4.11'})
+            {'depName': 'o/card', 'currentValue': 'V2.4.11'},
+            {'depName': 'o/flow', 'currentValue': '1.0.0+build'},
+        ]
+        self.assertEqual(self.extract(text), expected)
+        self.assertEqual(self.extract(text.replace('\n', '\r\n')), expected)
 
-    def test_takes_the_datasource_before_the_repository(self):
-        text = '    # renovate: datasource=github-tags repository=o/card\n    - url: /local/community/card/card.js?v=v1.0.0\n'
-        self.assertEqual(self.extract(text), [
-            {'depName': 'o/card', 'datasource': 'github-tags', 'currentValue': 'v1.0.0'},
-        ])
+    def test_captures_a_resource_on_the_first_line_of_an_included_file(self):
+        self.assertEqual(self.extract('- url: /local/community/o/card/card.js?v=v1\n  type: module\n'),
+                         [{'depName': 'o/card', 'currentValue': 'v1'}])
 
-    def test_matches_files_with_windows_line_endings(self):
-        text = ('    # renovate: repository=o/card\r\n'
-                '    - url: /local/community/card/card.js?v=v1.0.0\r\n      type: module\r\n')
-        self.assertEqual(self.extract(text), [{'depName': 'o/card', 'currentValue': 'v1.0.0'}])
+    def test_skips_other_resources(self):
+        self.assertEqual(self.extract('    - url: /local/my-card.js?v=1\n'
+                                      '    - url: https://cdn.example.com/local/community/o/card/card.js?v=1\n'
+                                      '    # - url: /local/community/o/card/card.js?v=1\n'
+                                      '    - url: /local/community/card/card.js?v=v1.0.0\n'), [])
 
-    def test_uses_the_versioning_and_a_release_datasource_of_the_hacs_yaml_managers(self):
-        hacs = next(manager for manager in PRESET['customManagers'] if 'hacs' in manager['managerFilePatterns'][0])
-        self.assertEqual(self.MANAGER['versioningTemplate'], hacs['versioningTemplate'])
-        self.assertIn('{{else}}github-releases{{/if}}', self.MANAGER['datasourceTemplate'])
+    def test_uses_the_versioning_and_datasource_of_the_sha256_manager(self):
+        sha256 = next(manager for manager in PRESET['customManagers'] if 'sha256' in manager['description'])
+        for key in ('versioningTemplate', 'datasourceTemplate'):
+            self.assertEqual(self.MANAGER[key], sha256[key])

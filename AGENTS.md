@@ -58,7 +58,7 @@ behavior as a breaking change.
 - Commit types decide releases: `feat` and `fix` create one, so use another type, such as `test`, `ci` or `docs`, for
   changes that reach neither the image nor the actions. Mark a breaking change with `!` and a `BREAKING CHANGE:` footer
   that tells users what to change; release-please puts it in the release notes.
-- `default.json` reaches users from `main` as soon as it merges, not through a release.
+- `default.json` reaches users who do not pin the preset from `main` as soon as it merges, not through a release.
 - Releases come from merging the pull request release-please keeps open. Do not push tags by hand: the release workflow
   adds the image to the GitHub release that release-please creates.
 - Do not edit `CHANGELOG.md` or `.release-please-manifest.json`. Release-please maintains them.

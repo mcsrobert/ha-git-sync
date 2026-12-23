@@ -99,8 +99,10 @@ not be strings, such as `home_latitude: 52.3`, point the optional `secrets` inpu
 To have Renovate update `hacs.yaml` and `home-assistant-version`, extend the preset:
 
 ```json
-{ "extends": ["config:recommended", "github>mcsrobert/ha-git-sync"] }
+{ "extends": ["config:recommended", "github>mcsrobert/ha-git-sync#vX.Y.Z"] }
 ```
+
+Pin the preset to the release of the actions: Renovate then updates both in one pull request.
 
 ### Sidecar
 
@@ -187,17 +189,16 @@ cards:
 GitHub publishes digests only for assets uploaded since mid-2025. For older assets, or to pin the exact file, add
 `sha256` before `asset`.
 
-Load cards from `/local/community/<repository>/<file>` with YAML resources, ending each URL in `?v=` and the card's
-version: browsers cache `/local` for a month. `check` fails when a card has no resource, a resource names no installed
-file, or its `?v=` differs from `hacs.yaml`. A `# renovate: repository=` comment above the `url` lets Renovate update
-`?v=` with the card; for a card pinned by `commit`, write `# renovate: datasource=github-tags repository=o/card`.
+Load cards from `/local/community/<owner>/<repository>/<file>` with YAML resources, ending each URL in `?v=` and the
+card's version: browsers cache `/local` for a month. `check` fails when a card has no resource, a resource names no
+installed file, or its `?v=` differs from `hacs.yaml`. The Renovate preset updates `?v=` with the card, except for a card
+pinned by `commit` to a tag without a GitHub release: change that one by hand.
 
 ```yaml
 lovelace:
   resource_mode: yaml
   resources:
-    # renovate: repository=RomRider/apexcharts-card
-    - url: /local/community/apexcharts-card/apexcharts-card.js?v=v2.2.3
+    - url: /local/community/RomRider/apexcharts-card/apexcharts-card.js?v=v2.2.3
       type: module
 ```
 
@@ -223,7 +224,8 @@ run on `main` deploys `main` again.
 
 1. Move the automations, scripts and scenes the UI made into folders, for example `automations/imported.yaml`.
 2. Pin your HACS integrations and cards in `hacs.yaml`, and remove HACS.
-3. Change resources from `/hacsfiles/<repository>/<file>` to `/local/community/<repository>/<file>`.
+3. Change resources from `/hacsfiles/<repository>/<file>` to
+   `/local/community/<owner>/<repository>/<file>`.
 4. Start the sidecar. Whatever it replaces in `/config` is kept as `<name>.pre-git`; delete those once Home Assistant
    runs on the new configuration.
 

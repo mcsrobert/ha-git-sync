@@ -10,7 +10,7 @@ import tempfile
 from . import sources
 from .errors import Error
 from .github import unzip
-from .layout import EDITOR_FILES, INSTALLED, STARTUP
+from .layout import CARDS, EDITOR_FILES, INSTALLED, STARTUP
 
 EXCLUDED = ('.github',)
 BLUEPRINT_DOMAINS = ('automation', 'script', 'template')
@@ -112,7 +112,7 @@ def install(item, root, github):
             raise Error(f'{item} has an invalid integration domain: {domain!r}')
         target = Path('custom_components', domain)
     else:
-        target = Path('www', 'community', item.name)
+        target = Path(CARDS, item.repository)
     if (root / target).exists():
         raise Error(f'{item} installs into {target.as_posix()}, which the repository or another entry already uses')
     check_paths(item, files)

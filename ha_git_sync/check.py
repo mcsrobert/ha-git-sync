@@ -97,7 +97,7 @@ def resource_problems(deploy, resources):
     """Every card hacs.yaml installs needs a resource at one of its files, ending in ?v= and the card's version:
     browsers cache /local for a month, so a URL that does not change with the card keeps the old one."""
     hacs = deploy / 'hacs.yaml'
-    cards = {item.name: item.version for item in (sources.load(hacs.read_text()) if hacs.is_file() else [])
+    cards = {item.repository: item.version for item in (sources.load(hacs.read_text()) if hacs.is_file() else [])
              if item.category == 'cards'}
     problems = []
     loaded = set()
@@ -107,7 +107,9 @@ def resource_problems(deploy, resources):
         path = posixpath.normpath(unquote(parts.path))
         if parts.scheme or parts.netloc or not path.startswith(CARD_URL):
             continue
-        name, _, file = path.removeprefix(CARD_URL).partition('/')
+        owner, _, rest = path.removeprefix(CARD_URL).partition('/')
+        repository, _, file = rest.partition('/')
+        name = f'{owner}/{repository}'
         if name not in cards:
             problems.append(f'Resource {url}: no card in hacs.yaml installs {CARDS}/{name}')
             continue
@@ -118,7 +120,7 @@ def resource_problems(deploy, resources):
             problems.append(f'Resource {url}: end it in ?v={cards[name]}, the version of {name} in hacs.yaml, '
                             'so browsers load the new file when the card changes')
     for name in sorted(set(cards) - loaded):
-        problems.append(f'Card {name} in hacs.yaml has no resource under lovelace: resources:')
+        problems.append(f'Card {name} in hacs.yaml has no resource at {CARD_URL}{name}/ under lovelace: resources:')
     return problems
 
 

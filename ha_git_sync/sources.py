@@ -45,10 +45,6 @@ class Source:
     path: str | None = None
     sha256: str | None = None
 
-    @property
-    def name(self):
-        return self.repository.split('/')[1]
-
     def __str__(self):
         return f'{self.repository} {self.version}'
 
@@ -82,7 +78,7 @@ def parse(category, shapes, entry):
     if not all(isinstance(value, str) for value in entry.values()):
         raise Error(f'values must be plain strings: {entry!r}')
     source = Source(category, **entry)
-    if not REPOSITORY.fullmatch(source.repository) or source.name in {'.', '..'}:
+    if not REPOSITORY.fullmatch(source.repository) or source.repository.endswith(('/.', '/..')):
         raise Error(f'invalid repository: {source.repository!r}')
     if not VERSION.fullmatch(source.version):
         raise Error(f'invalid version for {source.repository}: {source.version!r}')

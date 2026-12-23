@@ -240,14 +240,14 @@ class CheckTest(Deploy):
         self.write('hacs.yaml', 'cards:\n  - repository: RomRider/apexcharts-card\n    version: v2.2.3\n'
                    '    asset: apexcharts-card.js\n  - repository: madmicio/LG-WebOS-Remote-Control\n'
                    '    version: 2.1.0\n    asset: lg-remote-control.js\n')
-        self.write('www/community/apexcharts-card/apexcharts-card.js', 'js')
-        self.write('www/community/LG-WebOS-Remote-Control/lg-remote-control.js', 'js')
+        self.write('www/community/RomRider/apexcharts-card/apexcharts-card.js', 'js')
+        self.write('www/community/madmicio/LG-WebOS-Remote-Control/lg-remote-control.js', 'js')
         self.write('dashboards/home.yaml', 'views: []\n')
         defaults = {'mode': 'storage', 'resource_mode': 'yaml',
                     'dashboards': {'dashboard-home': {'mode': 'yaml', 'filename': 'dashboards/home.yaml'}},
                     'resources': [
-                        {'url': '/local/community/apexcharts-card/apexcharts-card.js?v=v2.2.3', 'type': 'module'},
-                        {'url': '/local/community/LG-WebOS-Remote-Control/lg-remote-control.js?v=2.1.0',
+                        {'url': '/local/community/RomRider/apexcharts-card/apexcharts-card.js?v=v2.2.3', 'type': 'module'},
+                        {'url': '/local/community/madmicio/LG-WebOS-Remote-Control/lg-remote-control.js?v=2.1.0',
                          'type': 'module'},
                         {'url': 'https://cdn.example.com/card.js', 'type': 'module'},
                         {'url': '/local/my-card.js', 'type': 'module'},
@@ -279,18 +279,19 @@ class CheckTest(Deploy):
 
     def test_reports_resources_that_do_not_match_the_cards(self):
         result = self.lovelace(resources=[
-            {'url': '/local/community/apexcharts-card/apexcharts-card.js?v=v2.2.2', 'type': 'module'},
-            {'url': '/local/community/apexcharts-card/missing.js?v=v2.2.3', 'type': 'module'},
-            {'url': '/local/community/weather-chart-card/weather-chart-card.js?v=1', 'type': 'module'},
+            {'url': '/local/community/RomRider/apexcharts-card/apexcharts-card.js?v=v2.2.2', 'type': 'module'},
+            {'url': '/local/community/RomRider/apexcharts-card/missing.js?v=v2.2.3', 'type': 'module'},
+            {'url': '/local/community/mlamberts78/weather-chart-card/weather-chart-card.js?v=1', 'type': 'module'},
         ])
         self.assertEqual(self.lovelace_errors(result), [
-            'Resource /local/community/apexcharts-card/apexcharts-card.js?v=v2.2.2: end it in ?v=v2.2.3, the version '
-            'of apexcharts-card in hacs.yaml, so browsers load the new file when the card changes',
-            "Resource /local/community/apexcharts-card/missing.js?v=v2.2.3: apexcharts-card installs no file "
-            "'missing.js'",
-            'Resource /local/community/weather-chart-card/weather-chart-card.js?v=1: no card in hacs.yaml installs '
-            'www/community/weather-chart-card',
-            'Card LG-WebOS-Remote-Control in hacs.yaml has no resource under lovelace: resources:',
+            'Resource /local/community/RomRider/apexcharts-card/apexcharts-card.js?v=v2.2.2: end it in ?v=v2.2.3, the version '
+            'of RomRider/apexcharts-card in hacs.yaml, so browsers load the new file when the card changes',
+            "Resource /local/community/RomRider/apexcharts-card/missing.js?v=v2.2.3: RomRider/apexcharts-card installs "
+            "no file 'missing.js'",
+            'Resource /local/community/mlamberts78/weather-chart-card/weather-chart-card.js?v=1: no card in hacs.yaml '
+            'installs www/community/mlamberts78/weather-chart-card',
+            'Card madmicio/LG-WebOS-Remote-Control in hacs.yaml has no resource at '
+            '/local/community/madmicio/LG-WebOS-Remote-Control/ under lovelace: resources:',
         ])
 
     def test_resolves_dashboards_like_home_assistant(self):
@@ -303,17 +304,18 @@ class CheckTest(Deploy):
 
     def test_counts_a_resource_for_the_card_its_path_resolves_to(self):
         result = self.lovelace(dashboards={}, resources=[
-            {'url': '/local/community/card/card.js?v=1.0+build', 'type': 'module'},
-            {'url': '/local/community/card/../other/other.js?v=v1', 'type': 'module'},
+            {'url': '/local/community/o/card/card.js?v=1.0+build', 'type': 'module'},
+            {'url': '/local/community/o/card/../other/other.js?v=v1', 'type': 'module'},
         ])
         self.write('hacs.yaml', 'cards:\n  - repository: o/card\n    version: 1.0+build\n    asset: card.js\n'
                    '  - repository: o/other\n    version: v1\n    asset: other.js\n')
-        self.write('www/community/card/card.js', 'js')
-        self.write('www/community/other/other.js', 'js')
+        self.write('www/community/o/card/card.js', 'js')
+        self.write('www/community/o/other/other.js', 'js')
         self.assertEqual(self.lovelace_errors(result), [])
-        result['components']['lovelace']['resources'][1]['url'] = '/local/community/other/../card/card.js?v=1.0+build'
+        result['components']['lovelace']['resources'][1]['url'] = '/local/community/o/other/../card/card.js?v=1.0+build'
         self.assertEqual(self.lovelace_errors(result),
-                         ['Card other in hacs.yaml has no resource under lovelace: resources:'])
+                         ['Card o/other in hacs.yaml has no resource at /local/community/o/other/ under lovelace: '
+                          'resources:'])
 
     def test_leaves_resources_in_storage_mode_to_the_ui(self):
         self.assertEqual(self.lovelace_errors(self.lovelace(resource_mode='storage', resources=[])), [])
