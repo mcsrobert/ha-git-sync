@@ -2,7 +2,7 @@
 gitleaks = "8.30.1"
 shellcheck = "0.12.0"
 uv = "0.14.0"
-zizmor = "1.33.1"
+zizmor = "1.34.0"
 
 [tasks.test]
 description = "Run the unit tests"
